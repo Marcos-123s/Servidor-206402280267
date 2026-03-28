@@ -1,0 +1,1205 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔥 Roleta Suprema - Idle Money</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;display=swap');
+        
+        :root {
+            --tw-color-primary: #22c55e;
+        }
+        
+        body {
+            font-family: 'Press Start 2P', system-ui;
+        }
+        
+        .wheel-container {
+            position: relative;
+            width: 420px;
+            height: 420px;
+            margin: 0 auto;
+        }
+        
+        #wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 20px solid #eab308;
+            box-shadow: 0 0 0 20px #111827,
+                        0 0 0 25px #22c55e,
+                        0 25px 50px -12px rgb(0 0 0 / 0.4);
+            transition: transform 4s cubic-bezier(0.25, 0.1, 0.25, 1);
+        }
+        
+        .pointer {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 30px solid transparent;
+            border-right: 30px solid transparent;
+            border-bottom: 60px solid #ef4444;
+            filter: drop-shadow(0 10px 8px rgb(0 0 0 / 0.3));
+            z-index: 10;
+        }
+        
+        .modal {
+            animation: modalPop 0.3s ease;
+        }
+        
+        @keyframes modalPop {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .inventory-item {
+            transition: all 0.2s ease;
+        }
+        
+        .inventory-item:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px #22c55e;
+        }
+        
+        .tab-active {
+            border-bottom: 4px solid #22c55e;
+            color: #22c55e;
+        }
+        
+        .login-screen {
+            animation: fadeIn 0.4s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-950 text-white min-h-screen pb-12">
+    <!-- TELA DE LOGIN -->
+    <div id="login-screen" class="fixed inset-0 bg-gray-950 z-[10000] flex items-center justify-center login-screen">
+        <div class="bg-gray-900 w-full max-w-md mx-4 rounded-3xl p-10 border-4 border-yellow-400 shadow-2xl">
+            <div class="text-center mb-8">
+                <div class="flex justify-center mb-4 text-6xl">🎰</div>
+                <h1 class="text-4xl font-bold tracking-widest text-yellow-300">ROLETA SUPREMA</h1>
+                <p class="text-gray-400 text-sm mt-2">Idle Money • Progresso salvo no Firebase</p>
+            </div>
+            
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-xs font-bold tracking-widest text-yellow-400 mb-2">USUÁRIO</label>
+                    <input id="login-user" 
+                           type="text" 
+                           value="Maito" 
+                           class="w-full bg-gray-800 text-white border-2 border-gray-700 focus:border-yellow-400 rounded-2xl px-6 py-4 text-lg outline-none">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold tracking-widest text-yellow-400 mb-2">SENHA</label>
+                    <input id="login-pass" 
+                           type="password" 
+                           value="123456" 
+                           class="w-full bg-gray-800 text-white border-2 border-gray-700 focus:border-yellow-400 rounded-2xl px-6 py-4 text-lg outline-none">
+                </div>
+                
+                <button onclick="performLogin()" 
+                        class="w-full bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 font-black text-3xl py-6 rounded-3xl shadow-xl shadow-yellow-500/50 active:scale-95 transition">
+                    ENTRAR
+                </button>
+                
+                <div class="text-center text-xs text-gray-500">
+                    Use qualquer usuário e senha<br>
+                    (Progresso é salvo automaticamente)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER -->
+    <div class="bg-gray-900 border-b-4 border-yellow-400 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <div class="text-4xl">🎰</div>
+                <h1 class="text-3xl font-bold tracking-widest text-yellow-300">ROLETA SUPREMA</h1>
+            </div>
+            
+            <div class="flex items-center gap-8 text-lg">
+                <!-- Dinheiro -->
+                <div class="flex items-center gap-2 bg-gray-800 px-6 py-3 rounded-2xl border-2 border-yellow-400">
+                    <span class="text-3xl">💰</span>
+                    <div>
+                        <span id="money-display" class="font-bold text-2xl text-yellow-300">0</span>
+                        <span class="text-sm text-yellow-400 block -mt-1">DINHEIROS</span>
+                    </div>
+                </div>
+                
+                <!-- Nível + Multiplicador -->
+                <div class="flex items-center gap-2 bg-gray-800 px-6 py-3 rounded-2xl border-2 border-green-400">
+                    <span class="text-3xl">⭐</span>
+                    <div>
+                        <span id="level-display" class="font-bold text-2xl text-green-400">1</span>
+                        <span id="multiplier-display" class="text-sm text-green-300 block -mt-1">+0.0% (x1.00)</span>
+                    </div>
+                </div>
+                
+                <!-- Free Spins -->
+                <div onclick="useFreeSpin()" class="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 cursor-pointer px-6 py-3 rounded-2xl border-2 border-purple-400 transition">
+                    <span class="text-3xl">🔄</span>
+                    <div>
+                        <span id="free-spins-display" class="font-bold text-2xl text-purple-400">0</span>
+                        <span class="text-sm text-purple-300 block -mt-1">GRÁTIS</span>
+                    </div>
+                </div>
+                
+                <!-- Caixas Pendentes -->
+                <div onclick="claimPendingBoxes()" class="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 cursor-pointer px-6 py-3 rounded-2xl border-2 border-blue-400 transition">
+                    <span class="text-3xl">📦</span>
+                    <div>
+                        <span id="pending-boxes-display" class="font-bold text-2xl text-blue-400">0</span>
+                        <span class="text-sm text-blue-300 block -mt-1">CAIXAS</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button onclick="showInventory()" 
+                        class="bg-purple-600 hover:bg-purple-500 px-8 py-3 rounded-2xl flex items-center gap-2 font-bold text-lg shadow-lg">
+                    📦 INVENTÁRIO
+                    <span id="inventory-count" class="bg-white text-purple-700 text-sm w-6 h-6 rounded-full flex items-center justify-center">0</span>
+                </button>
+                
+                <button onclick="saveToFirebase()" 
+                        class="bg-gray-700 hover:bg-gray-600 px-6 py-3 rounded-2xl text-sm flex items-center gap-2">
+                    💾 SALVAR
+                </button>
+                
+                <div onclick="logout()" class="text-xs text-gray-400 cursor-pointer hover:text-white">SAIR</div>
+            </div>
+        </div>
+        
+        <!-- TABS -->
+        <div class="max-w-7xl mx-auto px-6 flex border-t border-gray-800">
+            <button onclick="switchTab(0)" id="tab-0"
+                    class="tab-active flex-1 py-5 text-center text-xl font-bold flex items-center justify-center gap-3">
+                🎡 ROLETA
+            </button>
+            <button onclick="switchTab(1)" id="tab-1"
+                    class="flex-1 py-5 text-center text-xl font-bold flex items-center justify-center gap-3">
+                🛒 LOJA
+            </button>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-6 pt-8">
+        
+        <!-- TAB 0: ROLETA -->
+        <div id="content-0">
+            <div class="flex flex-col lg:flex-row gap-12 items-start">
+                
+                <!-- Wheel + Multi visual -->
+                <div class="flex-1 flex flex-col items-center">
+                    <div id="wheels-container" class="flex justify-center gap-8 items-center flex-wrap">
+                        <div class="wheel-container">
+                            <canvas id="wheel" width="420" height="420"></canvas>
+                            <div class="pointer"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Visual multiplicador de roletas -->
+                    <div id="multi-visual" class="hidden mt-6 flex items-center justify-center gap-3 text-4xl"></div>
+                    
+                    <!-- Spin info -->
+                    <div class="mt-8 flex items-center gap-8 w-full max-w-md">
+                        <div class="flex-1 text-center">
+                            <div class="text-yellow-400 text-sm mb-1">CUSTO POR GIRO</div>
+                            <div id="spin-cost-display" class="text-5xl font-bold text-yellow-300">50</div>
+                        </div>
+                        
+                        <button onclick="spinWheel()" 
+                                id="spin-button"
+                                class="flex-1 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-gray-950 font-black text-3xl py-6 rounded-3xl shadow-2xl shadow-yellow-500/50 transition flex items-center justify-center gap-4 active:scale-95">
+                            <span>GIRAR</span>
+                            <span class="text-5xl">🎰</span>
+                            <span id="wheels-count" class="text-2xl">×1</span>
+                        </button>
+                        
+                        <div class="flex-1 text-center">
+                            <div class="text-green-400 text-sm mb-1">MULTIPLICADOR DE REcompensa</div>
+                            <div id="reward-mult-display" class="text-5xl font-bold text-green-400">x1.0</div>
+                        </div>
+                    </div>
+                    
+                    <div id="spin-result" class="mt-6 h-12 text-2xl font-bold text-center text-transparent transition-all duration-500"></div>
+                </div>
+                
+                <!-- Side panel: Caixas + Status -->
+                <div class="lg:w-96 bg-gray-900 rounded-3xl p-8 border-4 border-blue-400">
+                    <h2 class="text-2xl font-bold mb-6 flex items-center gap-3"><span class="text-4xl">📦</span> CAIXAS AUTOMÁTICAS</h2>
+                    
+                    <!-- Timer -->
+                    <div class="bg-gray-800 rounded-2xl p-6 mb-8">
+                        <div class="flex justify-between text-sm mb-3">
+                            <span>PRÓXIMA CAIXA EM</span>
+                            <span id="box-timer" class="font-mono text-3xl text-blue-400">15s</span>
+                        </div>
+                        <div class="h-3 bg-gray-700 rounded-full overflow-hidden">
+                            <div id="box-progress" class="h-full bg-blue-400 w-1/3 transition-all"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center mb-8">
+                        <div class="text-blue-400 text-sm">VALOR POR CAIXA</div>
+                        <div id="box-value-display" class="text-6xl font-bold text-blue-300">10</div>
+                        <div class="text-xs text-gray-400">× MULTIPLICADOR GLOBAL</div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4 text-center">
+                        <div class="bg-gray-800 rounded-2xl p-4">
+                            <div class="text-xs text-gray-400">CAIXAS PENDENTES</div>
+                            <div id="side-pending-boxes" class="text-5xl font-bold text-blue-400">0</div>
+                        </div>
+                        <div class="bg-gray-800 rounded-2xl p-4">
+                            <div class="text-xs text-gray-400">INTERVALO</div>
+                            <div id="interval-display" class="text-5xl font-bold text-blue-400">15s</div>
+                        </div>
+                    </div>
+                    
+                    <button onclick="claimPendingBoxes()" 
+                            class="mt-8 w-full py-5 bg-blue-500 hover:bg-blue-400 text-white font-black text-xl rounded-3xl flex items-center justify-center gap-3">
+                        📦 REIVINDICAR TODAS AS CAIXAS
+                    </button>
+                    
+                    <div class="mt-12 text-xs text-center text-gray-500">
+                        Caixas aparecem automaticamente.<br>
+                        Ganhe mais caixas na roleta!
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- TAB 1: LOJA -->
+        <div id="content-1" class="hidden">
+            <div class="flex border-b border-gray-700 mb-8">
+                <button onclick="switchShopTab(0)" id="shop-tab-0"
+                        class="tab-active px-10 py-4 text-xl font-bold flex items-center gap-2">
+                    🎡 APRIMORAMENTOS DA ROLETA
+                </button>
+                <button onclick="switchShopTab(1)" id="shop-tab-1"
+                        class="px-10 py-4 text-xl font-bold flex items-center gap-2">
+                    📦 APRIMORAMENTOS DAS CAIXAS
+                </button>
+            </div>
+            
+            <!-- Loja Roleta -->
+            <div id="shop-content-0">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Upgrade 1: Reduzir custo -->
+                    <div class="bg-gray-900 border-4 border-yellow-400 rounded-3xl p-6">
+                        <div class="flex justify-between">
+                            <h3 class="text-xl font-bold">↓ CUSTO DA ROLETA</h3>
+                            <div class="bg-yellow-400 text-gray-950 text-sm font-bold px-4 h-6 rounded-2xl flex items-center">LVL <span id="ucost-lvl">0</span>/10</div>
+                        </div>
+                        <p class="text-sm text-gray-400 mt-2">Reduz o custo de cada giro em 8% por nível</p>
+                        <div class="mt-8 flex justify-between items-end">
+                            <div>
+                                <span id="ucost-cost" class="text-4xl font-bold">150</span>
+                                <span class="text-xs text-gray-400">DINHEIROS</span>
+                            </div>
+                            <button onclick="buyUpgrade('rouletteCost', 0)" 
+                                    class="bg-yellow-400 text-gray-950 px-8 py-3 rounded-2xl font-bold text-lg hover:scale-110 transition">COMPRAR</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Upgrade 2: Multiplicador de recompensa -->
+                    <div class="bg-gray-900 border-4 border-green-400 rounded-3xl p-6">
+                        <div class="flex justify-between">
+                            <h3 class="text-xl font-bold">📈 QUANTIDADE DE ITENS</h3>
+                            <div class="bg-green-400 text-gray-950 text-sm font-bold px-4 h-6 rounded-2xl flex items-center">LVL <span id="ureward-lvl">0</span>/8</div>
+                        </div>
+                        <p class="text-sm text-gray-400 mt-2">+40% na quantidade de dinheiro, caixas e tokens por nível</p>
+                        <div class="mt-8 flex justify-between items-end">
+                            <div>
+                                <span id="ureward-cost" class="text-4xl font-bold">280</span>
+                                <span class="text-xs text-gray-400">DINHEIROS</span>
+                            </div>
+                            <button onclick="buyUpgrade('rouletteReward', 1)" 
+                                    class="bg-green-400 text-gray-950 px-8 py-3 rounded-2xl font-bold text-lg hover:scale-110 transition">COMPRAR</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Upgrade 3: Mais roletas -->
+                    <div class="bg-gray-900 border-4 border-purple-400 rounded-3xl p-6">
+                        <div class="flex justify-between">
+                            <h3 class="text-xl font-bold">🔢 MULTIPLICAR ROLETAS</h3>
+                            <div class="bg-purple-400 text-gray-950 text-sm font-bold px-4 h-6 rounded-2xl flex items-center">LVL <span id="uwheels-lvl">1</span>/4</div>
+                        </div>
+                        <p class="text-sm text-gray-400 mt-2">Gira até 4 roletas ao mesmo tempo (multiplica os prêmios)</p>
+                        <div class="mt-8 flex justify-between items-end">
+                            <div>
+                                <span id="uwheels-cost" class="text-4xl font-bold">650</span>
+                                <span class="text-xs text-gray-400">DINHEIROS</span>
+                            </div>
+                            <button onclick="buyUpgrade('numWheels', 2)" 
+                                    class="bg-purple-400 text-gray-950 px-8 py-3 rounded-2xl font-bold text-lg hover:scale-110 transition">COMPRAR</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Loja Caixas -->
+            <div id="shop-content-1" class="hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- Upgrade 1: Valor das caixas -->
+                    <div class="bg-gray-900 border-4 border-blue-400 rounded-3xl p-6">
+                        <div class="flex justify-between">
+                            <h3 class="text-xl font-bold">💵 VALOR DA CAIXA</h3>
+                            <div class="bg-blue-400 text-gray-950 text-sm font-bold px-4 h-6 rounded-2xl flex items-center">LVL <span id="uboxmoney-lvl">0</span>/12</div>
+                        </div>
+                        <p class="text-sm text-gray-400 mt-2">+8 dinheiros por caixa por nível</p>
+                        <div class="mt-8 flex justify-between items-end">
+                            <div>
+                                <span id="uboxmoney-cost" class="text-4xl font-bold">120</span>
+                                <span class="text-xs text-gray-400">DINHEIROS</span>
+                            </div>
+                            <button onclick="buyUpgrade('boxMoney', 3)" 
+                                    class="bg-blue-400 text-gray-950 px-8 py-3 rounded-2xl font-bold text-lg hover:scale-110 transition">COMPRAR</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Upgrade 2: Reduzir tempo das caixas -->
+                    <div class="bg-gray-900 border-4 border-cyan-400 rounded-3xl p-6">
+                        <div class="flex justify-between">
+                            <h3 class="text-xl font-bold">⚡ VELOCIDADE DAS CAIXAS</h3>
+                            <div class="bg-cyan-400 text-gray-950 text-sm font-bold px-4 h-6 rounded-2xl flex items-center">LVL <span id="uboxinterval-lvl">0</span>/6</div>
+                        </div>
+                        <p class="text-sm text-gray-400 mt-2">-2 segundos no intervalo (mín. 5s)</p>
+                        <div class="mt-8 flex justify-between items-end">
+                            <div>
+                                <span id="uboxinterval-cost" class="text-4xl font-bold">420</span>
+                                <span class="text-xs text-gray-400">DINHEIROS</span>
+                            </div>
+                            <button onclick="buyUpgrade('boxInterval', 4)" 
+                                    class="bg-cyan-400 text-gray-950 px-8 py-3 rounded-2xl font-bold text-lg hover:scale-110 transition">COMPRAR</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Upgrade 3: Auto coleta de caixas -->
+                    <div class="bg-gray-900 border-4 border-violet-400 rounded-3xl p-6">
+                        <div class="flex justify-between">
+                            <h3 class="text-xl font-bold">🔄 AUTO COLETA</h3>
+                            <div class="bg-violet-400 text-gray-950 text-sm font-bold px-4 h-6 rounded-2xl flex items-center">LVL <span id="uautoclaim-lvl">0</span>/1</div>
+                        </div>
+                        <p class="text-sm text-gray-400 mt-2">Caixas são coletadas automaticamente sem pendentes</p>
+                        <div class="mt-8 flex justify-between items-end">
+                            <div>
+                                <span id="uautoclaim-cost" class="text-4xl font-bold">2500</span>
+                                <span class="text-xs text-gray-400">DINHEIROS</span>
+                            </div>
+                            <button onclick="buyUpgrade('autoClaimBoxes', 5)" 
+                                    class="bg-violet-400 text-gray-950 px-8 py-3 rounded-2xl font-bold text-lg hover:scale-110 transition">COMPRAR</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Upgrade 4: Subir de nível (global) -->
+                    <div class="bg-gray-900 border-4 border-amber-400 rounded-3xl p-6 flex flex-col">
+                        <div class="flex justify-between">
+                            <h3 class="text-xl font-bold">⭐ SUBIR DE NÍVEL</h3>
+                            <div class="bg-amber-400 text-gray-950 text-sm font-bold px-4 h-6 rounded-2xl flex items-center">LVL <span id="ulevel-lvl">1</span></div>
+                        </div>
+                        <p class="text-sm text-gray-400 mt-2 mb-auto">+0.5% no multiplicador global de dinheiro por nível</p>
+                        <div class="mt-8 flex justify-between items-end">
+                            <div>
+                                <span id="levelup-cost" class="text-4xl font-bold">800</span>
+                                <span class="text-xs text-gray-400">DINHEIROS</span>
+                            </div>
+                            <button onclick="levelUpPlayer()" 
+                                    class="bg-amber-400 text-gray-950 px-8 py-3 rounded-2xl font-bold text-lg hover:scale-110 transition">SUBIR NÍVEL</button>
+                        </div>
+                        <div class="text-[10px] text-center text-amber-300 mt-4">Exemplo: 100 dinheiros viram 150 no nível 100</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- INVENTÁRIO MODAL -->
+    <div onclick="if(event.target.id === 'inventory-modal') hideInventory()" 
+         id="inventory-modal"
+         class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-[9999]">
+        <div onclick="event.stopImmediatePropagation()" 
+             class="modal bg-gray-900 w-full max-w-4xl mx-4 rounded-3xl p-8 max-h-[85vh] overflow-hidden flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-3xl font-bold flex items-center gap-3">📦 SEU INVENTÁRIO <span id="modal-inv-count" class="text-2xl text-purple-400"></span></h2>
+                
+                <!-- Botão REIVINDICAR TODAS -->
+                <button onclick="claimAllInventory()" 
+                        class="bg-green-500 hover:bg-green-400 px-8 py-3 rounded-2xl font-bold text-lg flex items-center gap-3 shadow-lg">
+                    <span>REIVINDICAR / VENDER TODAS</span>
+                    <span class="text-2xl">⚡</span>
+                </button>
+                
+                <button onclick="hideInventory()" class="text-4xl leading-none text-gray-400 hover:text-white">×</button>
+            </div>
+            
+            <!-- Tabs do inventário -->
+            <div class="flex border-b border-gray-700 mb-6">
+                <button onclick="switchInvTab(0)" id="inv-tab-0"
+                        class="tab-active flex-1 py-4 text-center font-bold text-lg flex items-center justify-center gap-2">
+                    ITENS COMUNS
+                </button>
+                <button onclick="switchInvTab(1)" id="inv-tab-1"
+                        class="flex-1 py-4 text-center font-bold text-lg flex items-center justify-center gap-2">
+                    ITENS RAROS
+                </button>
+            </div>
+            
+            <div id="inventory-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto flex-1 pr-2">
+                <!-- Preenchido via JS -->
+            </div>
+            
+            <div class="text-xs text-center text-gray-400 mt-6">
+                Itens raros vão na aba específica e podem ser vendidos por valores altos.<br>
+                Roleta agora tem pergaminho, tesouro, papagaio e adaga das trevas (chance baixa).
+            </div>
+        </div>
+    </div>
+    
+    <!-- Toast -->
+    <div id="toast" onclick="this.classList.add('hidden')" 
+         class="hidden fixed bottom-6 right-6 bg-green-500 text-white text-lg font-bold px-8 py-4 rounded-3xl shadow-2xl flex items-center gap-3">
+    </div>
+    
+    <script>
+        // ==================== CONFIGURAÇÃO FIREBASE ====================
+        const firebaseConfig = {
+          apiKey: "AIzaSyCeZAWIg3dUEVsv-fKz7srKdU0S8g1C7C8",
+          authDomain: "servidor-367238.firebaseapp.com",
+          databaseURL: "https://servidor-367238-default-rtdb.firebaseio.com",
+          projectId: "servidor-367238",
+          storageBucket: "servidor-367238.firebasestorage.app",
+          messagingSenderId: "892789933815",
+          appId: "1:892789933815:web:d90acd98f7c718a138f5f2",
+          measurementId: "G-LC0CWCN8TV"
+        };
+        
+        let app, auth, database, playerRef, currentUser;
+        let playerData = {
+            money: 250,
+            level: 1,
+            freeSpins: 0,
+            pendingBoxes: 0,
+            inventory: [],
+            rouletteCostReduction: 0,     // 0-10
+            rewardMultiplierLevel: 0,     // 0-8
+            numWheelsLevel: 1,            // 1-4
+            boxMoneyLevel: 0,             // 0-12
+            boxIntervalLevel: 0,          // 0-6
+            autoClaimBoxesLevel: 0,       // 0-1 (novo)
+            lastSaved: Date.now()
+        };
+        
+        // ==================== VARIÁVEIS DO JOGO ====================
+        let currentTab = 0;
+        let currentShopTab = 0;
+        let currentInvTab = 0; // 0 = comuns, 1 = raros
+        
+        let spinCostBase = 50;
+        let rewardMult = 1;
+        let numWheels = 1;
+        let boxMoneyBase = 10;
+        let boxIntervalSeconds = 15;
+        let autoClaimBoxes = false; // novo
+        
+        let nextBoxIn = 15;
+        let boxTimerInterval = null;
+        let pendingBoxes = 0;
+        let freeSpins = 0;
+        let globalMultiplier = 1.0;
+        
+        // Prêmios da roleta (itens raros com chance baixa)
+        let segments = [
+            // Comuns (repetidos para aumentar chance)
+            { label: "50💰", color: "#f59e0b", value: { type: "money", amount: 50 } },
+            { label: "100💰", color: "#eab308", value: { type: "money", amount: 100 } },
+            { label: "200💰", color: "#f59e0b", value: { type: "money", amount: 200 } },
+            { label: "500💰", color: "#eab308", value: { type: "money", amount: 500 } },
+            { label: "📦 CAIXA", color: "#3b82f6", value: { type: "box" } },
+            { label: "🔄 GRÁTIS", color: "#a855f7", value: { type: "free" } },
+            { label: "🪙 TOKEN", color: "#ec4899", value: { type: "token", amount: 350 } },
+            { label: "1000💰", color: "#f59e0b", value: { type: "money", amount: 1000 } },
+            { label: "150💰", color: "#eab308", value: { type: "money", amount: 150 } },
+            { label: "📦 CAIXA", color: "#3b82f6", value: { type: "box" } },
+            { label: "300💰", color: "#f59e0b", value: { type: "money", amount: 300 } },
+            { label: "🔄 GRÁTIS", color: "#a855f7", value: { type: "free" } },
+            
+            // Mais comuns para diluir chance dos raros
+            { label: "75💰", color: "#f59e0b", value: { type: "money", amount: 75 } },
+            { label: "250💰", color: "#eab308", value: { type: "money", amount: 250 } },
+            { label: "📦 CAIXA", color: "#3b82f6", value: { type: "box" } },
+            { label: "400💰", color: "#f59e0b", value: { type: "money", amount: 400 } },
+            { label: "🔄 GRÁTIS", color: "#a855f7", value: { type: "free" } },
+            { label: "120💰", color: "#eab308", value: { type: "money", amount: 120 } },
+            { label: "📦 CAIXA", color: "#3b82f6", value: { type: "box" } },
+            { label: "600💰", color: "#f59e0b", value: { type: "money", amount: 600 } },
+            
+            // ITENS RAROS (chance baixa - apenas 4 em 24 segmentos)
+            { label: "📜", color: "#a78bfa", value: { type: "rare", name: "Pergaminho Místico", sellValue: 5000 } },
+            { label: "💎", color: "#ec4899", value: { type: "rare", name: "Tesouro Ancestral", sellValue: 7500 } },
+            { label: "🦜", color: "#f43f5e", value: { type: "rare", name: "Papagaio do Tesouro", sellValue: 12000 } },
+            { label: "🗡️", color: "#64748b", value: { type: "rare", name: "Adaga das Trevas", sellValue: 15000 } }
+        ];
+        
+        let isSpinning = false;
+        let canvas, ctx, rotation = 0;
+        
+        // ==================== INICIALIZAÇÃO FIREBASE ====================
+        async function initFirebase() {
+            app = firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            database = firebase.database();
+            
+            try {
+                const userCredential = await auth.signInAnonymously();
+                currentUser = userCredential.user;
+                playerRef = database.ref('players/' + currentUser.uid);
+                
+                console.log('%c✅ Conectado ao Firebase com ID: ' + currentUser.uid, 'color:#22c55e;font-weight:bold');
+                
+                // Carregar dados salvos
+                playerRef.once('value', (snapshot) => {
+                    if (snapshot.exists()) {
+                        const saved = snapshot.val();
+                        playerData = { ...playerData, ...saved };
+                        console.log('%c📥 Progresso carregado do Firebase', 'color:#eab308');
+                    } else {
+                        console.log('%c🆕 Novo jogador criado', 'color:#22c55e');
+                    }
+                    applyLoadedData();
+                    startBoxTimer();
+                    drawWheel();
+                    renderMultiVisual();
+                });
+                
+                // Auto-save a cada 15 segundos
+                setInterval(saveToFirebase, 15000);
+                
+            } catch (error) {
+                console.error("Firebase error:", error);
+                loadFromLocalStorage();
+            }
+        }
+        
+        function applyLoadedData() {
+            freeSpins = playerData.freeSpins || 0;
+            pendingBoxes = playerData.pendingBoxes || 0;
+            updateGameVariables();
+            globalMultiplier = 1 + ((playerData.level || 1) * 0.005);
+            renderAll();
+        }
+        
+        function updateGameVariables() {
+            // Roleta
+            const costRed = playerData.rouletteCostReduction || 0;
+            spinCostBase = Math.max(10, 50 * Math.pow(0.92, costRed));
+            
+            const rewardLvl = playerData.rewardMultiplierLevel || 0;
+            rewardMult = 1 + (rewardLvl * 0.4);
+            
+            numWheels = Math.min(4, playerData.numWheelsLevel || 1);
+            
+            // Caixas
+            const boxLvl = playerData.boxMoneyLevel || 0;
+            boxMoneyBase = 10 + (boxLvl * 8);
+            
+            const intervalLvl = playerData.boxIntervalLevel || 0;
+            boxIntervalSeconds = Math.max(5, 15 - (intervalLvl * 2));
+            
+            // Novo: Auto coleta
+            autoClaimBoxes = (playerData.autoClaimBoxesLevel || 0) >= 1;
+            
+            globalMultiplier = 1 + ((playerData.level || 1) * 0.005);
+        }
+        
+        function saveToFirebase() {
+            if (!playerRef) return;
+            playerData.lastSaved = Date.now();
+            playerData.money = Math.floor(playerData.money);
+            playerRef.set(playerData).then(() => {
+                showToast("💾 Progresso salvo no Firebase!", "green");
+            });
+        }
+        
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('roletaSupremaData');
+            if (saved) {
+                playerData = JSON.parse(saved);
+            }
+            applyLoadedData();
+            startBoxTimer();
+            drawWheel();
+            renderMultiVisual();
+        }
+        
+        function saveToLocalStorage() {
+            localStorage.setItem('roletaSupremaData', JSON.stringify(playerData));
+        }
+        
+        // ==================== RENDERIZAÇÃO ====================
+        function renderAll() {
+            document.getElementById('money-display').textContent = Math.floor(playerData.money).toLocaleString('pt-BR');
+            
+            document.getElementById('level-display').textContent = playerData.level || 1;
+            const mult = globalMultiplier.toFixed(2);
+            document.getElementById('multiplier-display').innerHTML = `+${((playerData.level || 1) * 0.5).toFixed(1)}% <span class="text-xs">x${mult}</span>`;
+            
+            freeSpins = playerData.freeSpins || 0;
+            document.getElementById('free-spins-display').textContent = freeSpins;
+            
+            document.getElementById('pending-boxes-display').textContent = pendingBoxes;
+            document.getElementById('side-pending-boxes').textContent = pendingBoxes;
+            
+            const currentSpinCost = Math.floor(spinCostBase);
+            document.getElementById('spin-cost-display').textContent = currentSpinCost;
+            document.getElementById('wheels-count').innerHTML = `×<span class="text-purple-400">${numWheels}</span>`;
+            
+            document.getElementById('reward-mult-display').textContent = `x${rewardMult.toFixed(1)}`;
+            
+            const boxValue = Math.floor(boxMoneyBase * globalMultiplier);
+            document.getElementById('box-value-display').textContent = boxValue;
+            
+            document.getElementById('interval-display').textContent = `${boxIntervalSeconds}s`;
+            
+            renderShopUpgrades();
+            renderMultiVisual();
+            
+            const invCount = playerData.inventory ? playerData.inventory.length : 0;
+            document.getElementById('inventory-count').textContent = invCount;
+        }
+        
+        function renderShopUpgrades() {
+            // Roleta
+            document.getElementById('ucost-lvl').textContent = playerData.rouletteCostReduction || 0;
+            document.getElementById('ucost-cost').textContent = Math.floor(150 * Math.pow(1.45, playerData.rouletteCostReduction || 0));
+            
+            document.getElementById('ureward-lvl').textContent = playerData.rewardMultiplierLevel || 0;
+            document.getElementById('ureward-cost').textContent = Math.floor(280 * Math.pow(1.55, playerData.rewardMultiplierLevel || 0));
+            
+            document.getElementById('uwheels-lvl').textContent = playerData.numWheelsLevel || 1;
+            document.getElementById('uwheels-cost').textContent = Math.floor(650 * Math.pow(1.8, (playerData.numWheelsLevel || 1) - 1));
+            
+            // Caixas
+            document.getElementById('uboxmoney-lvl').textContent = playerData.boxMoneyLevel || 0;
+            document.getElementById('uboxmoney-cost').textContent = Math.floor(120 * Math.pow(1.4, playerData.boxMoneyLevel || 0));
+            
+            document.getElementById('uboxinterval-lvl').textContent = playerData.boxIntervalLevel || 0;
+            document.getElementById('uboxinterval-cost').textContent = Math.floor(420 * Math.pow(1.65, playerData.boxIntervalLevel || 0));
+            
+            // Novo auto claim
+            document.getElementById('uautoclaim-lvl').textContent = playerData.autoClaimBoxesLevel || 0;
+            document.getElementById('uautoclaim-cost').textContent = Math.floor(2500 * Math.pow(1.9, playerData.autoClaimBoxesLevel || 0));
+            
+            // Level up
+            document.getElementById('ulevel-lvl').textContent = playerData.level || 1;
+            const levelCost = Math.floor(800 * Math.pow(1.8, (playerData.level || 1) - 1));
+            document.getElementById('levelup-cost').textContent = levelCost;
+        }
+        
+        function renderMultiVisual() {
+            const container = document.getElementById('multi-visual');
+            if (numWheels > 1) {
+                let html = '';
+                for (let i = 1; i <= numWheels; i++) {
+                    html += `<span class="text-purple-400">🎰</span>`;
+                }
+                html += `<span class="text-xl ml-4 text-purple-300 font-bold">×${numWheels} ROLETAS SIMULTÂNEAS!</span>`;
+                container.innerHTML = html;
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+        
+        function drawWheel() {
+            canvas = document.getElementById('wheel');
+            ctx = canvas.getContext('2d');
+            
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = 190;
+            
+            function redraw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                const angleStep = (2 * Math.PI) / segments.length;
+                let startAngle = rotation;
+                
+                for (let i = 0; i < segments.length; i++) {
+                    const seg = segments[i];
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    ctx.arc(centerX, centerY, radius, startAngle, startAngle + angleStep);
+                    ctx.closePath();
+                    ctx.fillStyle = seg.color;
+                    ctx.fill();
+                    
+                    ctx.strokeStyle = "#ffffff";
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                    
+                    ctx.save();
+                    ctx.translate(centerX, centerY);
+                    ctx.rotate(startAngle + angleStep / 2);
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = "#111827";
+                    ctx.font = "bold 19px 'Press Start 2P'";
+                    ctx.fillText(seg.label, radius * 0.65, 8);
+                    ctx.restore();
+                    
+                    startAngle += angleStep;
+                }
+                
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 45, 0, 2 * Math.PI);
+                ctx.fillStyle = "#111827";
+                ctx.fill();
+                ctx.strokeStyle = "#eab308";
+                ctx.lineWidth = 12;
+                ctx.stroke();
+                ctx.fillStyle = "#fff";
+                ctx.font = "bold 28px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("🔥", centerX, centerY + 10);
+            }
+            
+            redraw();
+            window.redrawWheel = redraw;
+        }
+        
+        // ==================== MECÂNICA DA ROLETA ====================
+        function spinWheel() {
+            if (isSpinning) return;
+            
+            const currentSpinCost = Math.floor(spinCostBase);
+            
+            if (freeSpins > 0) {
+                playerData.freeSpins--;
+            } else if (playerData.money < currentSpinCost) {
+                showToast("💸 DINHEIRO INSUFICIENTE!", "red");
+                return;
+            } else {
+                playerData.money -= currentSpinCost;
+            }
+            
+            isSpinning = true;
+            document.getElementById('spin-button').style.opacity = '0.5';
+            
+            const totalRolls = numWheels;
+            let extraRotation = Math.random() * 360 + 360 * 8;
+            
+            rotation = (rotation % (2 * Math.PI)) + extraRotation * (Math.PI / 180);
+            
+            const startTime = Date.now();
+            const duration = 3800;
+            
+            function animate() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 4);
+                const currentRot = rotation * eased;
+                
+                canvas.style.transform = `rotate(${currentRot}rad)`;
+                
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    canvas.style.transform = `rotate(${rotation}rad)`;
+                    isSpinning = false;
+                    document.getElementById('spin-button').style.opacity = '1';
+                    
+                    for (let i = 0; i < totalRolls; i++) {
+                        const finalAngle = (rotation * (180 / Math.PI)) % 360;
+                        const normalized = (360 - finalAngle) % 360;
+                        const segmentIndex = Math.floor(normalized / (360 / segments.length));
+                        const wonSegment = segments[segmentIndex];
+                        
+                        const prize = JSON.parse(JSON.stringify(wonSegment.value));
+                        
+                        if (prize.type === "money" || prize.type === "token") {
+                            prize.amount = Math.floor(prize.amount * rewardMult);
+                        }
+                        
+                        playerData.inventory.push({
+                            id: Date.now() + i,
+                            ...prize,
+                            timestamp: Date.now()
+                        });
+                    }
+                    
+                    renderAll();
+                    if (window.redrawWheel) window.redrawWheel();
+                    showToast(`🎟️ +${totalRolls} prêmios no inventário!`, "yellow");
+                    saveToFirebase();
+                }
+            }
+            
+            animate();
+        }
+        
+        // ==================== TIMER DAS CAIXAS (com auto coleta) ====================
+        function startBoxTimer() {
+            if (boxTimerInterval) clearInterval(boxTimerInterval);
+            
+            boxTimerInterval = setInterval(() => {
+                nextBoxIn--;
+                if (nextBoxIn <= 0) {
+                    if (autoClaimBoxes) {
+                        const value = Math.floor(boxMoneyBase * globalMultiplier);
+                        playerData.money += value;
+                        showToast(`📦 AUTO +${value} dinheiros!`, "blue");
+                    } else {
+                        pendingBoxes++;
+                        playerData.pendingBoxes = pendingBoxes;
+                    }
+                    nextBoxIn = boxIntervalSeconds;
+                    renderAll();
+                }
+                
+                const percent = Math.max(0, (nextBoxIn / boxIntervalSeconds) * 100);
+                document.getElementById('box-timer').textContent = `${nextBoxIn}s`;
+                document.getElementById('box-progress').style.width = `${percent}%`;
+            }, 1000);
+        }
+        
+        function claimPendingBoxes() {
+            if (pendingBoxes <= 0) return;
+            
+            const value = Math.floor(boxMoneyBase * globalMultiplier * pendingBoxes);
+            playerData.money += value;
+            pendingBoxes = 0;
+            playerData.pendingBoxes = 0;
+            
+            renderAll();
+            showToast(`📦 +${value} dinheiros das caixas!`, "blue");
+            saveToFirebase();
+        }
+        
+        // ==================== LOJA (com bloqueio de nível máximo) ====================
+        function buyUpgrade(type, index) {
+            let cost = 0;
+            let maxLevel = 0;
+            
+            if (type === 'rouletteCost') {
+                const current = playerData.rouletteCostReduction || 0;
+                if (current >= 10) return showToast("Nível máximo alcançado!", "red");
+                cost = Math.floor(150 * Math.pow(1.45, current));
+                if (playerData.money < cost) return showToast("Sem dinheiro!", "red");
+                playerData.rouletteCostReduction = current + 1;
+            }
+            else if (type === 'rouletteReward') {
+                const current = playerData.rewardMultiplierLevel || 0;
+                if (current >= 8) return showToast("Nível máximo alcançado!", "red");
+                cost = Math.floor(280 * Math.pow(1.55, current));
+                if (playerData.money < cost) return showToast("Sem dinheiro!", "red");
+                playerData.rewardMultiplierLevel = current + 1;
+            }
+            else if (type === 'numWheels') {
+                const current = playerData.numWheelsLevel || 1;
+                if (current >= 4) return showToast("Nível máximo alcançado!", "red");
+                cost = Math.floor(650 * Math.pow(1.8, current - 1));
+                if (playerData.money < cost) return showToast("Sem dinheiro!", "red");
+                playerData.numWheelsLevel = current + 1;
+            }
+            else if (type === 'boxMoney') {
+                const current = playerData.boxMoneyLevel || 0;
+                if (current >= 12) return showToast("Nível máximo alcançado!", "red");
+                cost = Math.floor(120 * Math.pow(1.4, current));
+                if (playerData.money < cost) return showToast("Sem dinheiro!", "red");
+                playerData.boxMoneyLevel = current + 1;
+            }
+            else if (type === 'boxInterval') {
+                const current = playerData.boxIntervalLevel || 0;
+                if (current >= 6) return showToast("Nível máximo alcançado!", "red");
+                cost = Math.floor(420 * Math.pow(1.65, current));
+                if (playerData.money < cost) return showToast("Sem dinheiro!", "red");
+                playerData.boxIntervalLevel = current + 1;
+            }
+            else if (type === 'autoClaimBoxes') {
+                const current = playerData.autoClaimBoxesLevel || 0;
+                if (current >= 1) return showToast("Nível máximo alcançado!", "red");
+                cost = Math.floor(2500 * Math.pow(1.9, current));
+                if (playerData.money < cost) return showToast("Sem dinheiro!", "red");
+                playerData.autoClaimBoxesLevel = 1;
+            }
+            
+            playerData.money -= cost;
+            updateGameVariables();
+            renderAll();
+            saveToFirebase();
+            showToast("✅ Upgrade comprado!", "green");
+            
+            if (type === 'boxInterval') startBoxTimer();
+            if (type === 'numWheels') renderMultiVisual();
+        }
+        
+        function levelUpPlayer() {
+            const cost = Math.floor(800 * Math.pow(1.8, (playerData.level || 1) - 1));
+            if (playerData.money < cost) {
+                return showToast("Sem dinheiro para subir de nível!", "red");
+            }
+            
+            playerData.money -= cost;
+            playerData.level = (playerData.level || 1) + 1;
+            globalMultiplier = 1 + (playerData.level * 0.005);
+            
+            renderAll();
+            saveToFirebase();
+            showToast(`⭐ NÍVEL ${playerData.level} ALCANÇADO! (+0.5%)`, "amber");
+        }
+        
+        // ==================== INVENTÁRIO (com aba de raros + claim all) ====================
+        function showInventory() {
+            const modal = document.getElementById('inventory-modal');
+            currentInvTab = 0;
+            document.getElementById('inv-tab-0').classList.add('tab-active');
+            document.getElementById('inv-tab-1').classList.remove('tab-active');
+            buildInventoryGrid();
+            modal.classList.remove('hidden');
+        }
+        
+        function switchInvTab(tab) {
+            currentInvTab = tab;
+            document.getElementById('inv-tab-0').classList.toggle('tab-active', tab === 0);
+            document.getElementById('inv-tab-1').classList.toggle('tab-active', tab === 1);
+            buildInventoryGrid();
+        }
+        
+        function buildInventoryGrid() {
+            const grid = document.getElementById('inventory-grid');
+            grid.innerHTML = '';
+            
+            const filtered = playerData.inventory.filter(item => {
+                if (currentInvTab === 0) return item.type !== 'rare';
+                return item.type === 'rare';
+            });
+            
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-gray-400 text-xl">Nenhum item nesta aba.<br>Gire a roleta!</div>`;
+                document.getElementById('modal-inv-count').textContent = `(${playerData.inventory.length})`;
+                return;
+            }
+            
+            document.getElementById('modal-inv-count').textContent = `(${playerData.inventory.length})`;
+            
+            playerData.inventory.forEach((item, index) => {
+                // Só renderiza se pertencer à aba atual
+                const isRare = item.type === 'rare';
+                if ((currentInvTab === 0 && isRare) || (currentInvTab === 1 && !isRare)) return;
+                
+                let html = '';
+                
+                if (item.type === 'money') {
+                    html = `
+                    <div class="inventory-item bg-yellow-900/30 border-2 border-yellow-400 rounded-2xl p-4 text-center">
+                        <div class="text-5xl mb-2">💰</div>
+                        <div class="font-bold text-2xl">${item.amount}</div>
+                        <div class="text-xs text-yellow-300">DINHEIROS</div>
+                        <button onclick="claimInventoryItem(${index});" class="mt-4 w-full text-xs bg-yellow-400 text-gray-950 py-2 rounded-2xl">REIVINDICAR (+${Math.floor(item.amount * globalMultiplier)})</button>
+                    </div>`;
+                } 
+                else if (item.type === 'box') {
+                    html = `
+                    <div class="inventory-item bg-blue-900/30 border-2 border-blue-400 rounded-2xl p-4 text-center">
+                        <div class="text-5xl mb-2">📦</div>
+                        <div class="font-bold">CAIXA EXTRA</div>
+                        <button onclick="claimInventoryItem(${index});" class="mt-4 w-full text-xs bg-blue-400 text-gray-950 py-2 rounded-2xl">ADICIONAR ÀS PENDENTES</button>
+                    </div>`;
+                } 
+                else if (item.type === 'free') {
+                    html = `
+                    <div class="inventory-item bg-purple-900/30 border-2 border-purple-400 rounded-2xl p-4 text-center">
+                        <div class="text-5xl mb-2">🔄</div>
+                        <div class="font-bold">ROLAGEM GRÁTIS</div>
+                        <button onclick="claimInventoryItem(${index});" class="mt-4 w-full text-xs bg-purple-400 text-gray-950 py-2 rounded-2xl">USAR AGORA</button>
+                    </div>`;
+                } 
+                else if (item.type === 'token') {
+                    html = `
+                    <div class="inventory-item bg-pink-900/30 border-2 border-pink-400 rounded-2xl p-4 text-center">
+                        <div class="text-5xl mb-2">🪙</div>
+                        <div class="font-bold text-2xl">${item.amount}</div>
+                        <div class="text-xs text-pink-300">TOKEN DE UPGRADE</div>
+                        <button onclick="claimInventoryItem(${index});" class="mt-4 w-full text-xs bg-pink-400 text-gray-950 py-2 rounded-2xl">VENDER POR ${item.amount}</button>
+                    </div>`;
+                }
+                else if (item.type === 'rare') {
+                    html = `
+                    <div class="inventory-item bg-purple-900/30 border-2 border-purple-400 rounded-2xl p-4 text-center">
+                        <div class="text-5xl mb-2">${item.name.includes('Pergaminho') ? '📜' : item.name.includes('Tesouro') ? '💎' : item.name.includes('Papagaio') ? '🦜' : '🗡️'}</div>
+                        <div class="font-bold text-xl">${item.name}</div>
+                        <div class="text-xs text-purple-300">ITEM RARO</div>
+                        <div class="text-2xl font-bold text-amber-300 mt-1">${item.sellValue} 💰</div>
+                        <button onclick="claimInventoryItem(${index});" class="mt-4 w-full text-xs bg-amber-400 text-gray-950 py-2 rounded-2xl">VENDER POR ${item.sellValue}</button>
+                    </div>`;
+                }
+                
+                grid.innerHTML += html;
+            });
+        }
+        
+        function claimInventoryItem(index) {
+            const item = playerData.inventory[index];
+            if (!item) return;
+            
+            if (item.type === 'money') {
+                playerData.money += Math.floor(item.amount * globalMultiplier);
+                showToast(`💰 +${Math.floor(item.amount * globalMultiplier)}`, "yellow");
+            } 
+            else if (item.type === 'box') {
+                pendingBoxes++;
+                playerData.pendingBoxes = pendingBoxes;
+                showToast("📦 +1 caixa pendente!", "blue");
+            } 
+            else if (item.type === 'free') {
+                playerData.freeSpins = (playerData.freeSpins || 0) + 1;
+                showToast("🔄 +1 rolagem grátis!", "purple");
+            } 
+            else if (item.type === 'token') {
+                playerData.money += item.amount;
+                showToast(`🪙 +${item.amount} dinheiros`, "pink");
+            }
+            else if (item.type === 'rare') {
+                playerData.money += item.sellValue || 0;
+                showToast(`💎 ${item.name} vendido por ${item.sellValue}!`, "amber");
+            }
+            
+            playerData.inventory.splice(index, 1);
+            hideInventory();
+            renderAll();
+            saveToFirebase();
+        }
+        
+        function claimAllInventory() {
+            if (!playerData.inventory.length) return;
+            
+            let totalMoney = 0;
+            let totalClaimed = 0;
+            
+            for (let i = playerData.inventory.length - 1; i >= 0; i--) {
+                const item = playerData.inventory[i];
+                totalClaimed++;
+                
+                if (item.type === 'rare') {
+                    totalMoney += item.sellValue || 0;
+                } else if (item.type === 'money') {
+                    totalMoney += Math.floor(item.amount * globalMultiplier);
+                } else if (item.type === 'box') {
+                    pendingBoxes++;
+                    playerData.pendingBoxes = pendingBoxes;
+                } else if (item.type === 'free') {
+                    playerData.freeSpins = (playerData.freeSpins || 0) + 1;
+                } else if (item.type === 'token') {
+                    totalMoney += item.amount;
+                }
+                
+                playerData.inventory.splice(i, 1);
+            }
+            
+            if (totalMoney > 0) playerData.money += totalMoney;
+            
+            hideInventory();
+            renderAll();
+            saveToFirebase();
+            showToast(`✅ Todas (${totalClaimed}) reivindicadas/vendidas! +${totalMoney} 💰`, "green");
+        }
+        
+        function hideInventory() {
+            document.getElementById('inventory-modal').classList.add('hidden');
+            renderAll();
+        }
+        
+        function useFreeSpin() {
+            if (freeSpins > 0) {
+                playerData.freeSpins--;
+                renderAll();
+                spinWheel();
+            }
+        }
+        
+        // ==================== TABS ====================
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('#content-0, #content-1').forEach(el => el.classList.add('hidden'));
+            document.getElementById('content-' + tab).classList.remove('hidden');
+            
+            document.querySelectorAll('[id^="tab-"]').forEach(el => el.classList.remove('tab-active'));
+            document.getElementById('tab-' + tab).classList.add('tab-active');
+        }
+        
+        function switchShopTab(tab) {
+            currentShopTab = tab;
+            document.getElementById('shop-content-0').classList.toggle('hidden', tab !== 0);
+            document.getElementById('shop-content-1').classList.toggle('hidden', tab !== 1);
+            
+            document.querySelectorAll('#shop-tab-0, #shop-tab-1').forEach((el, i) => {
+                if (i === tab) el.classList.add('tab-active');
+                else el.classList.remove('tab-active');
+            });
+        }
+        
+        // ==================== TOAST ====================
+        function showToast(text, color) {
+            const toast = document.getElementById('toast');
+            toast.textContent = text;
+            toast.style.backgroundColor = color === 'green' ? '#22c55e' : 
+                                        color === 'red' ? '#ef4444' : 
+                                        color === 'yellow' ? '#eab308' : 
+                                        color === 'blue' ? '#3b82f6' : 
+                                        color === 'purple' ? '#a855f7' : 
+                                        color === 'amber' ? '#f59e0b' : 
+                                        color === 'pink' ? '#ec4899' : '#22c55e';
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2800);
+        }
+        
+        function logout() {
+            if (confirm("Deseja sair e salvar localmente?")) {
+                saveToLocalStorage();
+                window.location.reload();
+            }
+        }
+        
+        function performLogin() {
+            // Login fictício com usuário e senha (Firebase anônimo por baixo)
+            const userInput = document.getElementById('login-user').value.trim() || "Maito";
+            console.log(`%c👤 Login realizado como: ${userInput}`, 'color:#eab308;font-weight:bold');
+            document.getElementById('login-screen').classList.add('hidden');
+            initFirebase();
+        }
+        
+        // ==================== INICIALIZAÇÃO ====================
+        window.onload = function() {
+            // Login screen aparece primeiro (tela de login implementada)
+            console.log('%c🚀 Roleta Suprema carregada com sucesso! Tela de login ativada.', 'color:#22c55e; font-size:13px');
+            
+            // Tecla de atalho
+            document.addEventListener('keydown', function(e) {
+                if (e.key === " " && currentTab === 0) {
+                    e.preventDefault();
+                    spinWheel();
+                }
+            });
+            
+            console.log('🎮 Objetivo: Maximize seu dinheiro, pegue itens raros e chegue ao nível máximo!');
+        };
+    </script>
+</body>
+</html>
+```
